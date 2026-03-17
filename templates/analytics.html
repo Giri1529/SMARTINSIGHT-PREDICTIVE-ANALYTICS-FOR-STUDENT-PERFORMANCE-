@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics - Student Performance AI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+    <nav class="navbar">
+        <div class="nav-content">
+            <a href="{{ url_for('index') }}" class="nav-brand">📊 Student Performance AI</a>
+            <ul class="nav-links">
+                <li><a href="{{ url_for('index') }}" class="nav-link">Home</a></li>
+                <li><a href="{{ url_for('dashboard') }}" class="nav-link">Dashboard</a></li>
+                <li><a href="{{ url_for('predict_datapoint') }}" class="nav-link">Predict</a></li>
+                <li><a href="{{ url_for('history') }}" class="nav-link">History</a></li>
+                <li><a href="{{ url_for('analytics') }}" class="nav-link active">Analytics</a></li>
+                {% if current_user.is_authenticated and current_user.role == 'admin' %}
+                <li><a href="{{ url_for('bulk_upload') }}" class="nav-link">Bulk Upload</a></li>
+                <li><a href="{{ url_for('download_failure_students') }}" class="nav-link">Download Failures</a></li>
+                <li><a href="{{ url_for('at_risk_students') }}" class="nav-link">At-Risk</a></li>
+                {% endif %}
+                <li><a href="{{ url_for('logout') }}" class="nav-link" style="color: var(--danger);">Logout</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="container-fluid">
+        <h1 class="mb-3" style="color: white;">Analytics & Insights</h1>
+
+        <!-- Key Metrics -->
+        <div class="grid grid-4 mb-4">
+            <div class="stat-card">
+                <div class="stat-icon" style="background: rgba(102, 126, 234, 0.1); color: var(--primary);">
+                    📊
+                </div>
+                <div class="stat-value">{{ analytics.total_predictions }}</div>
+                <div class="stat-label">Total Predictions</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon" style="background: rgba(16, 185, 129, 0.1); color: var(--success);">
+                    📈
+                </div>
+                <div class="stat-value">{{ analytics.stats.averages.avg_math|default(0)|round(1) }}</div>
+                <div class="stat-label">Avg Predicted Score</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon" style="background: rgba(245, 158, 11, 0.1); color: var(--warning);">
+                    ⚠️
+                </div>
+                <div class="stat-value">
+                    {{ ((analytics.stats.risk_distribution.get('High', 0) / analytics.total_predictions * 100) if
+                    analytics.total_predictions > 0 else 0)|round(1) }}%
+                </div>
+                <div class="stat-label">High Risk Rate</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon" style="background: rgba(59, 130, 246, 0.1); color: var(--info);">
+                    🎯
+                </div>
+                <div class="stat-value">{{ analytics.stats.recent_predictions }}</div>
+                <div class="stat-label">Last 7 Days</div>
+            </div>
+        </div>
+
+        <!-- Charts Grid -->
+        <div class="grid grid-2">
+            <!-- Score Distribution -->
+            <div class="chart-container">
+                <h3 class="mb-3">Score Distribution</h3>
+                <canvas id="scoreDistChart"></canvas>
+            </div>
+
+            <!-- Risk by Gender -->
+            <div class="chart-container">
+                <h3 class="mb-3">Risk Distribution by Gender</h3>
+                <canvas id="genderRiskChart"></canvas>
+            </div>
+
+            <!-- Test Prep Impact -->
+            <div class="chart-container">
+                <h3 class="mb-3">Test Prep Course Impact</h3>
+                <canvas id="testPrepChart"></canvas>
+            </div>
+
+            <!-- Lunch Type Analysis -->
+            <div class="chart-container">
+                <h3 class="mb-3">Performance by Lunch Type</h3>
+                <canvas id="lunchChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Insights -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h2 class="card-title">Key Insights</h2>
+            </div>
+            <div class="grid grid-2">
+                <div class="alert alert-info">
+                    <strong>📊 Overall Performance:</strong>
+                    Average predicted math score is {{ analytics.stats.averages.avg_math|default(0)|round(1) }},
+                    with reading at {{ analytics.stats.averages.avg_reading|default(0)|round(1) }}
+                    and writing at {{ analytics.stats.averages.avg_writing|default(0)|round(1) }}.
+                </div>
+
+                <div
+                    class="alert {% if (analytics.stats.risk_distribution.get('High', 0) / analytics.total_predictions * 100) > 30 %}alert-danger{% else %}alert-success{% endif %}">
+                    <strong>⚠️ Risk Assessment:</strong>
+                    {{ ((analytics.stats.risk_distribution.get('High', 0) / analytics.total_predictions * 100) if
+                    analytics.total_predictions > 0 else 0)|round(1) }}%
+                    of students are classified as high risk, requiring immediate intervention.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const predictions = {{ analytics.predictions| tojson }};
+
+        // Score Distribution
+        const scoreDistCtx = document.getElementById('scoreDistChart').getContext('2d');
+        const scores = predictions.map(p => p.predicted_math_score);
+        const scoreBins = [0, 0, 0, 0, 0]; // 0-20, 20-40, 40-60, 60-80, 80-100
+        scores.forEach(score => {
+            const bin = Math.min(Math.floor(score / 20), 4);
+            scoreBins[bin]++;
+        });
+
+        new Chart(scoreDistCtx, {
+            type: 'bar',
+            data: {
+                labels: ['0-20', '20-40', '40-60', '60-80', '80-100'],
+                datasets: [{
+                    label: 'Number of Students',
+                    data: scoreBins,
+                    backgroundColor: [
+                        'rgba(239, 68, 68, 0.8)',
+                        'rgba(245, 158, 11, 0.8)',
+                        'rgba(59, 130, 246, 0.8)',
+                        'rgba(16, 185, 129, 0.8)',
+                        'rgba(102, 126, 234, 0.8)'
+                    ],
+                    borderRadius: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true } }
+            }
+        });
+
+        // Risk by Gender
+        const genderRiskCtx = document.getElementById('genderRiskChart').getContext('2d');
+        const genderRisk = { male: { Low: 0, Medium: 0, High: 0 }, female: { Low: 0, Medium: 0, High: 0 } };
+        predictions.forEach(p => {
+            if (genderRisk[p.gender]) {
+                genderRisk[p.gender][p.risk_level]++;
+            }
+        });
+
+        new Chart(genderRiskCtx, {
+            type: 'bar',
+            data: {
+                labels: ['Male', 'Female'],
+                datasets: [
+                    {
+                        label: 'Low Risk',
+                        data: [genderRisk.male.Low, genderRisk.female.Low],
+                        backgroundColor: 'rgba(16, 185, 129, 0.8)'
+                    },
+                    {
+                        label: 'Medium Risk',
+                        data: [genderRisk.male.Medium, genderRisk.female.Medium],
+                        backgroundColor: 'rgba(245, 158, 11, 0.8)'
+                    },
+                    {
+                        label: 'High Risk',
+                        data: [genderRisk.male.High, genderRisk.female.High],
+                        backgroundColor: 'rgba(239, 68, 68, 0.8)'
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } }
+            }
+        });
+
+        // Test Prep Impact
+        const testPrepCtx = document.getElementById('testPrepChart').getContext('2d');
+        const testPrepScores = { none: [], completed: [] };
+        predictions.forEach(p => {
+            if (testPrepScores[p.test_preparation_course]) {
+                testPrepScores[p.test_preparation_course].push(p.predicted_math_score);
+            }
+        });
+        const avgNone = testPrepScores.none.length > 0 ?
+            testPrepScores.none.reduce((a, b) => a + b, 0) / testPrepScores.none.length : 0;
+        const avgCompleted = testPrepScores.completed.length > 0 ?
+            testPrepScores.completed.reduce((a, b) => a + b, 0) / testPrepScores.completed.length : 0;
+
+        new Chart(testPrepCtx, {
+            type: 'bar',
+            data: {
+                labels: ['No Test Prep', 'Completed Test Prep'],
+                datasets: [{
+                    label: 'Average Math Score',
+                    data: [avgNone, avgCompleted],
+                    backgroundColor: ['rgba(239, 68, 68, 0.8)', 'rgba(16, 185, 129, 0.8)'],
+                    borderRadius: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true, max: 100 } }
+            }
+        });
+
+        // Lunch Type Analysis
+        const lunchCtx = document.getElementById('lunchChart').getContext('2d');
+        const lunchScores = { 'free/reduced': [], 'standard': [] };
+        predictions.forEach(p => {
+            if (lunchScores[p.lunch]) {
+                lunchScores[p.lunch].push(p.predicted_math_score);
+            }
+        });
+        const avgFreeReduced = lunchScores['free/reduced'].length > 0 ?
+            lunchScores['free/reduced'].reduce((a, b) => a + b, 0) / lunchScores['free/reduced'].length : 0;
+        const avgStandard = lunchScores['standard'].length > 0 ?
+            lunchScores['standard'].reduce((a, b) => a + b, 0) / lunchScores['standard'].length : 0;
+
+        new Chart(lunchCtx, {
+            type: 'bar',
+            data: {
+                labels: ['Free/Reduced Lunch', 'Standard Lunch'],
+                datasets: [{
+                    label: 'Average Math Score',
+                    data: [avgFreeReduced, avgStandard],
+                    backgroundColor: ['rgba(245, 158, 11, 0.8)', 'rgba(102, 126, 234, 0.8)'],
+                    borderRadius: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true, max: 100 } }
+            }
+        });
+    </script>
+
+    <!-- Footer -->
+    <div style="background: var(--gray-800); color: white; padding: 2rem 0; text-align: center; margin-top: auto;">
+        <div class="container">
+            <p style="margin: 0; color: var(--gray-300);">
+                © 2026 Student Performance Predictor
+            </p>
+        </div>
+    </div>
+
+</body>
+
+</html>

@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Student Performance AI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+    <nav class="navbar">
+        <div class="nav-content">
+            <a href="{{ url_for('index') }}" class="nav-brand">📊 Student Performance AI</a>
+            <ul class="nav-links">
+                <li><a href="{{ url_for('index') }}" class="nav-link">Home</a></li>
+                <li><a href="{{ url_for('dashboard') }}" class="nav-link active">Dashboard</a></li>
+                <li><a href="{{ url_for('predict_datapoint') }}" class="nav-link">Predict</a></li>
+                <li><a href="{{ url_for('history') }}" class="nav-link">History</a></li>
+                <li><a href="{{ url_for('analytics') }}" class="nav-link">Analytics</a></li>
+                {% if current_user.is_authenticated and current_user.role == 'admin' %}
+                <li><a href="{{ url_for('bulk_upload') }}" class="nav-link">Bulk Upload</a></li>
+                <li><a href="{{ url_for('download_failure_students') }}" class="nav-link">Download Failures</a></li>
+                <li><a href="{{ url_for('at_risk_students') }}" class="nav-link">At-Risk</a></li>
+                {% endif %}
+                <li><a href="{{ url_for('logout') }}" class="nav-link" style="color: var(--danger);">Logout</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="container-fluid">
+        <h1 class="mb-3" style="color: white;">Dashboard</h1>
+
+        <!-- Statistics Cards -->
+        <div class="grid grid-4 mb-4">
+            <div class="stat-card">
+                <div class="stat-icon" style="background: rgba(102, 126, 234, 0.1); color: var(--primary);">
+                    📊
+                </div>
+                <div class="stat-value">{{ stats.total_predictions }}</div>
+                <div class="stat-label">Total Predictions</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon" style="background: rgba(239, 68, 68, 0.1); color: var(--danger);">
+                    ⚠️
+                </div>
+                <div class="stat-value">{{ stats.risk_distribution.get('High', 0) }}</div>
+                <div class="stat-label">High Risk Students</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon" style="background: rgba(245, 158, 11, 0.1); color: var(--warning);">
+                    ⚡
+                </div>
+                <div class="stat-value">{{ stats.risk_distribution.get('Medium', 0) }}</div>
+                <div class="stat-label">Medium Risk Students</div>
+            </div>
+
+            <div class="stat-card">
+                <div class="stat-icon" style="background: rgba(16, 185, 129, 0.1); color: var(--success);">
+                    ✅
+                </div>
+                <div class="stat-value">{{ stats.risk_distribution.get('Low', 0) }}</div>
+                <div class="stat-label">Low Risk Students</div>
+            </div>
+        </div>
+
+        <div class="grid grid-2">
+            <!-- Risk Distribution Chart -->
+            <div class="chart-container">
+                <h3 class="mb-3">Risk Distribution</h3>
+                <canvas id="riskChart"></canvas>
+            </div>
+
+            <!-- Average Scores -->
+            <div class="chart-container">
+                <h3 class="mb-3">Average Scores</h3>
+                <canvas id="scoresChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Recent Predictions -->
+        <div class="card mt-4">
+            <div class="card-header d-flex justify-between align-center">
+                <h2 class="card-title">Recent Predictions</h2>
+                <a href="{{ url_for('history') }}" class="btn btn-secondary btn-sm">View All</a>
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Gender</th>
+                            <th>Reading</th>
+                            <th>Writing</th>
+                            <th>Predicted Math</th>
+                            <th>Risk Level</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if recent_predictions %}
+                        {% for pred in recent_predictions %}
+                        <tr>
+                            <td>{{ pred.timestamp[:19] if pred.timestamp else 'N/A' }}</td>
+                            <td>{{ pred.gender|capitalize }}</td>
+                            <td>{{ pred.reading_score }}</td>
+                            <td>{{ pred.writting_score }}</td>
+                            <td><strong>{{ pred.predicted_math_score|round(2) }}</strong></td>
+                            <td>
+                                <span class="risk-badge risk-{{ pred.risk_level|lower }}">
+                                    {{ pred.risk_level }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                        {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center" style="padding: 2rem; color: var(--gray-500);">
+                                No predictions yet. <a href="{{ url_for('predict_datapoint') }}">Make your first
+                                    prediction</a>
+                            </td>
+                        </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Model Information -->
+        {% if model_metadata %}
+        <div class="card mt-4">
+            <div class="card-header">
+                <h2 class="card-title">Model Information</h2>
+            </div>
+            <div class="grid grid-4">
+                <div>
+                    <div class="stat-label">Model Name</div>
+                    <div class="stat-value" style="font-size: 1.25rem;">{{ model_metadata.model_name }}</div>
+                </div>
+                <div>
+                    <div class="stat-label">Accuracy</div>
+                    <div class="stat-value" style="font-size: 1.25rem;">{{ (model_metadata.accuracy * 100)|round(2) }}%
+                    </div>
+                </div>
+                <div>
+                    <div class="stat-label">Recall</div>
+                    <div class="stat-value" style="font-size: 1.25rem;">{{ (model_metadata.recall_score * 100)|round(2)
+                        }}%</div>
+                </div>
+                <div>
+                    <div class="stat-label">Training Date</div>
+                    <div class="stat-value" style="font-size: 1rem;">{{ model_metadata.training_date[:10] if
+                        model_metadata.training_date else 'N/A' }}</div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="text-center mt-4 mb-4">
+            <a href="{{ url_for('predict_datapoint') }}" class="btn btn-primary btn-lg">Make New Prediction</a>
+        </div>
+    </div>
+
+    <script>
+        // Risk Distribution Chart
+        const riskCtx = document.getElementById('riskChart').getContext('2d');
+        new Chart(riskCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Low Risk', 'Medium Risk', 'High Risk'],
+                datasets: [{
+                    data: [
+                        {{ stats.risk_distribution.get('Low', 0) }},
+                {{ stats.risk_distribution.get('Medium', 0) }},
+                        {{ stats.risk_distribution.get('High', 0) }}
+                    ],
+            backgroundColor: [
+            'rgba(16, 185, 129, 0.8)',
+            'rgba(245, 158, 11, 0.8)',
+            'rgba(239, 68, 68, 0.8)'
+        ],
+            borderWidth: 0
+                }]
+            },
+            options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    position: 'bottom'
+                }
+            }
+        }
+        });
+
+        // Average Scores Chart
+        const scoresCtx = document.getElementById('scoresChart').getContext('2d');
+        new Chart(scoresCtx, {
+            type: 'bar',
+            data: {
+                labels: ['Math (Predicted)', 'Reading', 'Writing'],
+                datasets: [{
+                    label: 'Average Score',
+                    data: [
+                        {{ stats.averages.avg_math |default(0)| round(2) }},
+                        {{ stats.averages.avg_reading |default(0)| round(2) }},
+            {{ stats.averages.avg_writing |default(0)| round(2) }}
+                    ],
+            backgroundColor: [
+            'rgba(102, 126, 234, 0.8)',
+            'rgba(118, 75, 162, 0.8)',
+            'rgba(59, 130, 246, 0.8)'
+        ],
+            borderRadius: 8
+                }]
+            },
+            options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: 100
+                }
+            },
+            plugins: {
+                legend: {
+                    display: false
+                }
+            }
+        }
+        });
+    </script>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+
+    <!-- Footer -->
+    <div style="background: var(--gray-800); color: white; padding: 2rem 0; text-align: center; margin-top: auto;">
+        <div class="container">
+            <p style="margin: 0; color: var(--gray-300);">
+                © 2026 Student Performance Predictor
+            </p>
+        </div>
+    </div>
+
+</body>
+
+</html>

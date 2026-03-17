@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prediction History - Student Performance AI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <nav class="navbar">
+        <div class="nav-content">
+            <a href="{{ url_for('index') }}" class="nav-brand">📊 Student Performance AI</a>
+            <ul class="nav-links">
+                <li><a href="{{ url_for('index') }}" class="nav-link">Home</a></li>
+                <li><a href="{{ url_for('dashboard') }}" class="nav-link">Dashboard</a></li>
+                <li><a href="{{ url_for('predict_datapoint') }}" class="nav-link">Predict</a></li>
+                <li><a href="{{ url_for('history') }}" class="nav-link active">History</a></li>
+                <li><a href="{{ url_for('analytics') }}" class="nav-link">Analytics</a></li>
+                {% if current_user.is_authenticated and current_user.role == 'admin' %}
+                <li><a href="{{ url_for('bulk_upload') }}" class="nav-link">Bulk Upload</a></li>
+                <li><a href="{{ url_for('download_failure_students') }}" class="nav-link">Download Failures</a></li>
+                <li><a href="{{ url_for('at_risk_students') }}" class="nav-link">At-Risk</a></li>
+                {% endif %}
+                <li><a href="{{ url_for('logout') }}" class="nav-link" style="color: var(--danger);">Logout</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="container-fluid">
+        <div class="d-flex justify-between align-center mb-3">
+            <h1 style="color: white;">Prediction History</h1>
+            <a href="{{ url_for('predict_datapoint') }}" class="btn btn-primary">New Prediction</a>
+        </div>
+
+        <!-- Filters -->
+        <div class="card mb-3">
+            <form method="get" class="d-flex gap-2 align-center">
+                <div class="form-group" style="margin: 0; flex: 1;">
+                    <select name="risk_level" class="form-control" onchange="this.form.submit()">
+                        <option value="">All Risk Levels</option>
+                        <option value="Low" {% if risk_filter=='Low' %}selected{% endif %}>Low Risk</option>
+                        <option value="Medium" {% if risk_filter=='Medium' %}selected{% endif %}>Medium Risk</option>
+                        <option value="High" {% if risk_filter=='High' %}selected{% endif %}>High Risk</option>
+                    </select>
+                </div>
+                {% if risk_filter %}
+                <a href="{{ url_for('history') }}" class="btn btn-secondary">Clear Filter</a>
+                {% endif %}
+            </form>
+        </div>
+
+        <!-- Predictions Table -->
+        <div class="card">
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Date & Time</th>
+                            <th>Gender</th>
+                            <th>Ethnicity</th>
+                            <th>Parent Education</th>
+                            <th>Reading</th>
+                            <th>Writing</th>
+                            <th>Predicted Math</th>
+                            <th>Risk Level</th>
+                            <th>Confidence</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if predictions %}
+                        {% for pred in predictions %}
+                        <tr>
+                            <td><strong>#{{ pred.id }}</strong></td>
+                            <td>{{ pred.timestamp[:19] if pred.timestamp else 'N/A' }}</td>
+                            <td>{{ pred.gender|capitalize }}</td>
+                            <td>{{ pred.race_ethnicity }}</td>
+                            <td>{{ pred.parental_level_of_education }}</td>
+                            <td>{{ pred.reading_score }}</td>
+                            <td>{{ pred.writting_score }}</td>
+                            <td><strong>{{ pred.predicted_math_score|round(2) }}</strong></td>
+                            <td>
+                                <span class="risk-badge risk-{{ pred.risk_level|lower }}">
+                                    {{ pred.risk_level }}
+                                </span>
+                            </td>
+                            <td>{{ (pred.confidence_score * 100)|round if pred.confidence_score else 'N/A' }}%</td>
+                        </tr>
+                        {% endfor %}
+                        {% else %}
+                        <tr>
+                            <td colspan="10" class="text-center" style="padding: 3rem; color: var(--gray-500);">
+                                <div style="font-size: 3rem; margin-bottom: 1rem;">📭</div>
+                                <h3>No Predictions Found</h3>
+                                <p>{% if risk_filter %}Try changing the filter or{% endif %} <a
+                                        href="{{ url_for('predict_datapoint') }}">make your first prediction</a></p>
+                            </td>
+                        </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Pagination -->
+        {% if total_pages > 1 %}
+        <div class="d-flex justify-between align-center mt-3">
+            <div style="color: white;">
+                Page {{ page }} of {{ total_pages }}
+            </div>
+            <div class="d-flex gap-2">
+                {% if page > 1 %}
+                <a href="{{ url_for('history', page=page-1, risk_level=risk_filter) }}" class="btn btn-secondary">←
+                    Previous</a>
+                {% endif %}
+
+                {% if page < total_pages %} <a href="{{ url_for('history', page=page+1, risk_level=risk_filter) }}"
+                    class="btn btn-secondary">Next →</a>
+                    {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Footer -->
+    <div style="background: var(--gray-800); color: white; padding: 2rem 0; text-align: center; margin-top: auto;">
+        <div class="container">
+            <p style="margin: 0; color: var(--gray-300);">
+                © 2026 Student Performance Predictor
+            </p>
+        </div>
+    </div>
+
+</body>
+
+</html>

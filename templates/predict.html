@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Make Prediction - Student Performance AI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+    <nav class="navbar">
+        <div class="nav-content">
+            <a href="{{ url_for('index') }}" class="nav-brand">📊 Student Performance AI</a>
+            <ul class="nav-links">
+                <li><a href="{{ url_for('index') }}" class="nav-link">Home</a></li>
+                <li><a href="{{ url_for('dashboard') }}" class="nav-link">Dashboard</a></li>
+                <li><a href="{{ url_for('predict_datapoint') }}" class="nav-link active">Predict</a></li>
+                <li><a href="{{ url_for('history') }}" class="nav-link">History</a></li>
+                <li><a href="{{ url_for('analytics') }}" class="nav-link">Analytics</a></li>
+                {% if current_user.is_authenticated and current_user.role == 'admin' %}
+                <li><a href="{{ url_for('bulk_upload') }}" class="nav-link">Bulk Upload</a></li>
+                <li><a href="{{ url_for('download_failure_students') }}" class="nav-link">Download Failures</a></li>
+                <li><a href="{{ url_for('at_risk_students') }}" class="nav-link">At-Risk</a></li>
+                {% endif %}
+                <li><a href="{{ url_for('logout') }}" class="nav-link" style="color: var(--danger);">Logout</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="grid grid-2" style="gap: 2rem; align-items: start;">
+            <!-- Prediction Form -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Student Information</h2>
+                    <p style="color: var(--gray-600); font-size: 0.875rem; margin-top: 0.5rem;">
+                        Enter student details to predict math performance and assess risk level
+                    </p>
+                </div>
+
+                {% if error %}
+                <div class="alert alert-danger">
+                    {{ error }}
+                </div>
+                {% endif %}
+
+                <form action="{{ url_for('predict_datapoint') }}" method="post">
+                    <div class="form-group">
+                        <label class="form-label">Gender</label>
+                        <select class="form-control" name="gender" required>
+                            <option value="" disabled selected>Select Gender</option>
+                            <option value="male">Male</option>
+                            <option value="female">Female</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Race/Ethnicity</label>
+                        <select class="form-control" name="ethnicity" required>
+                            <option value="" disabled selected>Select Ethnicity</option>
+                            <option value="group A">Group A</option>
+                            <option value="group B">Group B</option>
+                            <option value="group C">Group C</option>
+                            <option value="group D">Group D</option>
+                            <option value="group E">Group E</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Parental Level of Education</label>
+                        <select class="form-control" name="parental_level_of_education" required>
+                            <option value="" disabled selected>Select Education Level</option>
+                            <option value="some high school">Some High School</option>
+                            <option value="high school">High School</option>
+                            <option value="some college">Some College</option>
+                            <option value="associate's degree">Associate's Degree</option>
+                            <option value="bachelor's degree">Bachelor's Degree</option>
+                            <option value="master's degree">Master's Degree</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Lunch Type</label>
+                        <select class="form-control" name="lunch" required>
+                            <option value="" disabled selected>Select Lunch Type</option>
+                            <option value="free/reduced">Free/Reduced</option>
+                            <option value="standard">Standard</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Test Preparation Course</label>
+                        <select class="form-control" name="test_preparation_course" required>
+                            <option value="" disabled selected>Select Status</option>
+                            <option value="none">None</option>
+                            <option value="completed">Completed</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Writing Score (0-100)</label>
+                        <input class="form-control" type="number" name="writting_score"
+                            placeholder="Enter writing score" min="0" max="100" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Reading Score (0-100)</label>
+                        <input class="form-control" type="number" name="reading_score" placeholder="Enter reading score"
+                            min="0" max="100" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Student Email (Optional)</label>
+                        <input class="form-control" type="email" name="student_email"
+                            placeholder="Enter email for risk alerts" style="border-color: var(--primary-300);">
+                        <small style="color: var(--gray-500);">High-risk warnings will be sent here
+                            automatically.</small>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" style="width: 100%;">
+                        Predict Math Score & Risk Level
+                    </button>
+                </form>
+            </div>
+
+            <!-- Results Display -->
+            <div>
+                {% if result %}
+                <div class="card"
+                    style="background: linear-gradient(135deg, var(--primary), var(--secondary)); color: white;">
+                    <h2 style="color: white; margin-bottom: 1rem;">Prediction Results</h2>
+
+                    <div class="grid grid-2" style="gap: 1rem; margin-bottom: 1.5rem;">
+                        <div
+                            style="background: rgba(255, 255, 255, 0.1); padding: 1.5rem; border-radius: var(--radius-lg); backdrop-filter: blur(10px);">
+                            <div style="font-size: 0.875rem; opacity: 0.9; margin-bottom: 0.5rem;">Predicted Math Score
+                            </div>
+                            <div style="font-size: 3rem; font-weight: 700;">{{ result.predicted_math_score }}</div>
+                        </div>
+
+                        <div
+                            style="background: rgba(255, 255, 255, 0.1); padding: 1.5rem; border-radius: var(--radius-lg); backdrop-filter: blur(10px);">
+                            <div style="font-size: 0.875rem; opacity: 0.9; margin-bottom: 0.5rem;">Confidence</div>
+                            <div style="font-size: 3rem; font-weight: 700;">{{ (result.confidence_score * 100)|round }}%
+                            </div>
+                        </div>
+                    </div>
+
+                    <div
+                        style="background: rgba(255, 255, 255, 0.95); padding: 1.5rem; border-radius: var(--radius-lg); color: var(--gray-800);">
+                        <h3 style="margin-bottom: 1rem;">Risk Assessment</h3>
+                        <div class="text-center">
+                            <span class="risk-badge risk-{{ result.risk_level|lower }}"
+                                style="font-size: 1.25rem; padding: 1rem 2rem;">
+                                {{ result.risk_level }} RISK
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Feature Importance -->
+                {% if result.feature_importance %}
+                <div class="card mt-3">
+                    <h3 class="mb-3">Key Factors Influencing Prediction</h3>
+                    <div class="chart-wrapper">
+                        <canvas id="featureChart"></canvas>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Motivational Message -->
+                {% if result.student_tips and result.student_tips.motivation %}
+                <div class="card mt-3"
+                    style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none;">
+                    <div style="text-align: center; padding: 1.5rem;">
+                        <h3 style="color: white; margin-bottom: 1rem; font-size: 1.5rem;">💪 {{
+                            result.student_tips.motivation }}</h3>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Personalized Study Tips -->
+                {% if result.student_tips and result.student_tips.tips %}
+                <div class="card mt-3">
+                    <h3 class="mb-3">📚 Your Personalized Study Tips</h3>
+                    <p style="color: var(--gray-600); margin-bottom: 1.5rem;">
+                        Based on your profile, here are specific strategies to improve your performance:
+                    </p>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem;">
+                        {% for tip in result.student_tips.tips %}
+                        <div class="alert alert-info"
+                            style="margin: 0; padding: 1rem; border-left: 4px solid var(--primary);">
+                            {{ tip }}
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Quick Wins -->
+                {% if result.student_tips and result.student_tips.quick_wins %}
+                <div class="card mt-3">
+                    <h3 class="mb-3">⚡ Quick Wins - Start Today!</h3>
+                    <p style="color: var(--gray-600); margin-bottom: 1.5rem;">
+                        Small, actionable steps you can take right now to start improving:
+                    </p>
+                    <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                        {% for win in result.student_tips.quick_wins %}
+                        <div
+                            style="display: flex; align-items: start; gap: 0.75rem; padding: 1rem; background: var(--gray-50); border-radius: var(--radius-md);">
+                            <span style="color: var(--success); font-size: 1.5rem;">✅</span>
+                            <span style="flex: 1;">{{ win }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Study Plan -->
+                {% if result.study_plan %}
+                <div class="card mt-3">
+                    <h3 class="mb-3">📅 Your {{ result.study_plan.duration }} Study Plan</h3>
+                    <div
+                        style="background: var(--gray-50); padding: 1rem; border-radius: var(--radius-md); margin-bottom: 1.5rem;">
+                        <div
+                            style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                            <div>
+                                <span style="font-weight: 600; color: var(--gray-700);">Intensity:</span>
+                                <span class="risk-badge risk-{{ result.risk_level|lower }}"
+                                    style="margin-left: 0.5rem;">
+                                    {{ result.study_plan.intensity }}
+                                </span>
+                            </div>
+                            <div>
+                                <span style="font-weight: 600; color: var(--gray-700);">Weekly Hours:</span>
+                                <span
+                                    style="font-size: 1.25rem; font-weight: 700; color: var(--primary); margin-left: 0.5rem;">
+                                    {{ result.study_plan.weekly_hours }} hours
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {% if result.study_plan.focus_areas %}
+                    <div style="margin-bottom: 1.5rem;">
+                        <h4 style="font-size: 1.1rem; margin-bottom: 0.75rem;">🎯 Focus Areas:</h4>
+                        <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
+                            {% for area in result.study_plan.focus_areas %}
+                            <span
+                                style="background: var(--warning); color: white; padding: 0.5rem 1rem; border-radius: var(--radius-md); font-size: 0.875rem;">
+                                {{ area }}
+                            </span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <h4 style="font-size: 1.1rem; margin-bottom: 1rem;">📆 Weekly Schedule:</h4>
+                    {% for week, details in result.study_plan.weekly_schedule.items() %}
+                    <details
+                        style="margin-bottom: 1rem; border: 1px solid var(--gray-300); border-radius: var(--radius-md); overflow: hidden;">
+                        <summary
+                            style="padding: 1rem; background: var(--gray-50); cursor: pointer; font-weight: 600; color: var(--gray-800);">
+                            {{ week }}: {{ details.focus }}
+                        </summary>
+                        <div style="padding: 1rem;">
+                            <ul style="margin: 0; padding-left: 1.5rem;">
+                                {% for task in details.tasks %}
+                                <li style="margin-bottom: 0.5rem; color: var(--gray-700);">{{ task }}</li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    </details>
+                    {% endfor %}
+
+                    {% if result.study_plan.milestones %}
+                    <div
+                        style="margin-top: 1.5rem; padding: 1rem; background: linear-gradient(135deg, #10b981 0%, #059669 100%); border-radius: var(--radius-md); color: white;">
+                        <h4 style="color: white; margin-bottom: 0.75rem;">🏆 Milestones to Track:</h4>
+                        <ul style="margin: 0; padding-left: 1.5rem;">
+                            {% for milestone in result.study_plan.milestones %}
+                            <li style="margin-bottom: 0.5rem;">{{ milestone }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
+
+                <!-- Resources -->
+                {% if result.student_tips and result.student_tips.resources %}
+                <div class="card mt-3">
+                    <h3 class="mb-3">📖 Recommended Resources</h3>
+                    <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                        {% for resource in result.student_tips.resources %}
+                        <div
+                            style="padding: 0.75rem; background: var(--gray-50); border-radius: var(--radius-md); border-left: 3px solid var(--primary);">
+                            {{ resource }}
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Original Recommendations (fallback) -->
+                {% if result.recommendations and not result.student_tips %}
+                <div class="card mt-3">
+                    <h3 class="mb-3">Recommendations</h3>
+                    <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                        {% for recommendation in result.recommendations %}
+                        <div class="alert alert-info">
+                            {{ recommendation }}
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+
+                <div class="mt-3">
+                    <a href="{{ url_for('predict_datapoint') }}" class="btn btn-secondary" style="width: 100%;">
+                        Make Another Prediction
+                    </a>
+                </div>
+
+                {% else %}
+                <div class="card" style="background: var(--gray-50); border: 2px dashed var(--gray-300);">
+                    <div class="text-center" style="padding: 2rem;">
+                        <div style="font-size: 4rem; margin-bottom: 1rem;">📊</div>
+                        <h3 style="color: var(--gray-600); margin-bottom: 0.5rem;">No Prediction Yet</h3>
+                        <p style="color: var(--gray-500);">Fill out the form to get started</p>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    {% if result and result.feature_importance %}
+    <script>
+        // Feature Importance Chart
+        const featureCtx = document.getElementById('featureChart').getContext('2d');
+
+        const featureData = {{ result.feature_importance| tojson }};
+        const labels = Object.keys(featureData).slice(0, 5);
+        const values = Object.values(featureData).slice(0, 5);
+
+        new Chart(featureCtx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Importance',
+                    data: values,
+                    backgroundColor: 'rgba(59, 130, 246, 0.8)', // Primary-500
+                    borderRadius: 4,
+                    barPercentage: 0.6
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        backgroundColor: '#1f2937',
+                        titleFont: { size: 14 },
+                        bodyFont: { size: 14 },
+                        padding: 12,
+                        cornerRadius: 8
+                    }
+                },
+                layout: {
+                    padding: {
+                        left: 10,
+                        right: 20,
+                        top: 0,
+                        bottom: 0
+                    }
+                },
+                scales: {
+                    x: {
+                        beginAtZero: true,
+                        grid: {
+                            color: '#e5e7eb' // Gray-200
+                        },
+                        ticks: {
+                            color: '#4b5563', // Gray-600
+                            font: {
+                                size: 12
+                            }
+                        }
+                    },
+                    y: {
+                        grid: {
+                            display: false
+                        },
+                        ticks: {
+                            color: '#111827', // Gray-900 (Darker for visibility)
+                            font: {
+                                size: 13,
+                                weight: '600',
+                                family: "'Inter', sans-serif"
+                            },
+                            autoSkip: false
+                        }
+                    }
+                }
+            }
+        });
+    </script>
+    {% endif %}
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+
+    <!-- Footer -->
+    <div style="background: var(--gray-800); color: white; padding: 2rem 0; text-align: center; margin-top: auto;">
+        <div class="container">
+            <p style="margin: 0; color: var(--gray-300);">
+                © 2026 Student Performance Predictor
+            </p>
+        </div>
+    </div>
+
+</body>
+
+</html>

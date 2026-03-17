@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>At-Risk Students - Student Performance AI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <nav class="navbar">
+        <div class="nav-content">
+            <a href="{{ url_for('index') }}" class="nav-brand">📊 Student Performance AI</a>
+            <ul class="nav-links">
+                <li><a href="{{ url_for('dashboard') }}" class="nav-link">Dashboard</a></li>
+                <li><a href="{{ url_for('bulk_upload') }}" class="nav-link">Bulk Upload</a></li>
+                <li><a href="{{ url_for('at_risk_students') }}" class="nav-link active">At-Risk Students</a></li>
+                <li><a href="{{ url_for('logout') }}" class="nav-link">Logout</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <div class="container-fluid">
+        <h1 class="mb-3" style="color: white;">At-Risk Students</h1>
+
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title">High & Medium Risk Students ({{ students|length }})</h2>
+                <p style="color: var(--gray-600); font-size: 0.875rem; margin-top: 0.5rem;">
+                    Students requiring immediate attention and intervention
+                </p>
+            </div>
+
+            {% if students %}
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Date</th>
+                            <th>Gender</th>
+                            <th>Department</th>
+                            <th>Reading</th>
+                            <th>Writing</th>
+                            <th>Predicted Math</th>
+                            <th>Risk Level</th>
+                            <th>Confidence</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for student in students %}
+                        <tr>
+                            <td><strong>#{{ student.id }}</strong></td>
+                            <td>{{ student.timestamp[:10] if student.timestamp else 'N/A' }}</td>
+                            <td>{{ student.gender|capitalize }}</td>
+                            <td>{{ student.department or 'N/A' }}</td>
+                            <td>{{ student.reading_score }}</td>
+                            <td>{{ student.writting_score }}</td>
+                            <td><strong>{{ student.predicted_math_score|round(2) }}</strong></td>
+                            <td>
+                                <span class="risk-badge risk-{{ student.risk_level|lower }}">
+                                    {{ student.risk_level }}
+                                </span>
+                            </td>
+                            <td>{{ (student.confidence_score * 100)|round if student.confidence_score else 'N/A' }}%
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center" style="padding: 3rem; color: var(--gray-500);">
+                <div style="font-size: 3rem; margin-bottom: 1rem;">✅</div>
+                <h3>No At-Risk Students Found</h3>
+                <p>All recent predictions show low risk levels</p>
+            </div>
+            {% endif %}
+        </div>
+
+        {% if students %}
+        <div class="card mt-4">
+            <div class="card-header">
+                <h2 class="card-title">Recommended Actions</h2>
+            </div>
+            <div class="grid grid-3">
+                <div class="alert alert-warning">
+                    <strong>📞 Immediate Contact</strong>
+                    <p>Reach out to high-risk students and their families for counseling sessions</p>
+                </div>
+                <div class="alert alert-info">
+                    <strong>📚 Academic Support</strong>
+                    <p>Enroll students in tutoring programs and remedial classes</p>
+                </div>
+                <div class="alert alert-success">
+                    <strong>📊 Monitor Progress</strong>
+                    <p>Track attendance and assignment completion closely</p>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Footer -->
+    <div style="background: var(--gray-800); color: white; padding: 2rem 0; text-align: center; margin-top: auto;">
+        <div class="container">
+            <p style="margin: 0; color: var(--gray-300);">
+                © 2026 Student Performance Predictor
+            </p>
+        </div>
+    </div>
+
+</body>
+
+</html>
